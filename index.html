@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Presensi & Admin Panel - Universitas Amikom</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Supabase JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Warna Khas Universitas Amikom */
+        .bg-amikom-purple {
+            background-color: #512da8;
+        }
+        .text-amikom-purple {
+            color: #512da8;
+        }
+        .border-amikom-purple {
+            border-color: #512da8;
+        }
+        .bg-amikom-gold {
+            background-color: #ffb300;
+        }
+        .text-amikom-gold {
+            color: #ffb300;
+        }
+        
+        /* Efek Glassmorphism Modern */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        /* Kustomisasi Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Optimasi Cetak Kartu Digital */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                border: none;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col justify-between">
+
+    <!-- Header / Navigasi Adaptif -->
+    <header class="bg-amikom-purple text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <!-- Logo & Identitas Universitas -->
+            <div class="flex items-center gap-3 cursor-pointer select-none" onclick="navigateTo('public')">
+                <div class="bg-white p-2 rounded-xl shadow-inner shrink-0">
+                    <svg class="w-7 h-7 sm:w-8 sm:h-8 text-indigo-800" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2L2 22h20L12 2zm0 3.99L18.47 19H5.53L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/>
+                    </svg>
+                </div>
+                <div class="text-center md:text-left">
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">UNIVERSITAS AMIKOM</h1>
+                    <p class="text-[10px] sm:text-xs text-purple-200">Creative Economy Park - Yogyakarta</p>
+                </div>
+            </div>
+            
+            <!-- Tombol Navigasi Menu (Mudah Diklik di Layar Sentuh) -->
+            <div class="flex items-center justify-center gap-2 w-full md:w-auto">
+                <button onclick="navigateTo('public')" id="nav-form-btn" class="flex-1 md:flex-none justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/20 hover:bg-white/30 transition-all flex items-center gap-1.5 touch-manipulation">
+                    <i class="fa-solid fa-wpforms"></i> Formulir Presensi
+                </button>
+                <button onclick="checkAdminSession()" id="nav-admin-btn" class="flex-1 md:flex-none justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 transition-all flex items-center gap-1.5 relative touch-manipulation">
+                    <i class="fa-solid fa-lock text-amber-300"></i> Admin Panel
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kontainer Utama Fleksibel -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8 flex-grow w-full">
+
+        <!-- ================= HALAMAN PUBLIK: FORMULIR PRESENSI ================= -->
+        <section id="public-view" class="space-y-6 sm:space-y-8 animate-fade-in">
+            <!-- Banner Selamat Datang yang Responsif -->
+            <div class="bg-gradient-to-r from-violet-800 to-indigo-900 rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="absolute right-0 bottom-0 opacity-10 transform translate-y-8 translate-x-8 pointer-events-none hidden sm:block">
+                    <i class="fa-solid fa-graduation-cap text-[15rem]"></i>
+                </div>
+                <div class="relative z-10 max-w-2xl">
+                    <span class="bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Formulir Presensi Siswa</span>
+                    <h2 class="text-xl sm:text-3xl md:text-4xl font-extrabold mt-3 leading-tight">Selamat Datang di Portal Presensi Universitas Amikom</h2>
+                    <p class="text-purple-100 mt-2 text-xs sm:text-sm md:text-base">Silakan isi formulir presensi di bawah ini dengan lengkap dan benar untuk mendapatkan kartu bukti kehadiran digital Anda.</p>
+                </div>
+            </div>
+
+            <!-- Kisi Kolom: Berubah dari 1 kolom di HP ke 12 kolom di Laptop -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+                
+                <!-- Sisi Kiri: Formulir (7 Kolom pada Desktop) -->
+                <div class="lg:col-span-7 w-full">
+                    <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-lg border border-slate-100 transition-all">
+                        <div class="flex items-center gap-3 mb-5 sm:mb-6 border-b pb-4 border-slate-100">
+                            <div class="p-3 bg-indigo-50 text-amikom-purple rounded-xl sm:rounded-2xl shrink-0">
+                                <i class="fa-solid fa-file-signature text-lg sm:text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-800">Isi Data Diri Anda</h3>
+                                <p class="text-[11px] sm:text-xs text-slate-500">Lengkapi data di bawah untuk melakukan presensi</p>
+                            </div>
+                        </div>
+
+                        <form id="attendanceForm" class="space-y-4 sm:space-y-5" onsubmit="handleFormSubmit(event)">
+                            <!-- Nama Lengkap -->
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Nama Lengkap <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                        <i class="fa-solid fa-user"></i>
+                                    </span>
+                                    <input type="text" id="fullName" required 
+                                        class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                        placeholder="Masukkan nama lengkap Anda">
+                                </div>
+                            </div>
+
+                            <!-- Baris input ganda yang otomatis turun menjadi satu kolom di HP -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                                <!-- Tanggal Lahir -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Tanggal Lahir <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-solid fa-calendar"></i>
+                                        </span>
+                                        <input type="date" id="birthDate" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all text-sm text-slate-700">
+                                    </div>
+                                </div>
+
+                                <!-- Nomor WhatsApp -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Nomor WhatsApp <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-brands fa-whatsapp font-bold text-lg"></i>
+                                        </span>
+                                        <input type="tel" id="whatsapp" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                            placeholder="Contoh: 08123456789">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                                <!-- Jenis Kelamin -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Jenis Kelamin <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-solid fa-venus-mars"></i>
+                                        </span>
+                                        <select id="gender" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all text-sm text-slate-700 appearance-none">
+                                            <option value="" disabled selected>Pilih jenis kelamin...</option>
+                                            <option value="Pria">Pria</option>
+                                            <option value="Wanita">Wanita</option>
+                                        </select>
+                                        <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+                                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Email -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Alamat Email <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-solid fa-envelope"></i>
+                                        </span>
+                                        <input type="email" id="email" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                            placeholder="nama@email.com">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                                <!-- Kelas -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Kelas <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-solid fa-graduation-cap"></i>
+                                        </span>
+                                        <select id="grade" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all text-sm text-slate-700 appearance-none">
+                                            <option value="" disabled selected>Pilih kelas...</option>
+                                            <option value="Kelas X">Kelas X</option>
+                                            <option value="Kelas XI">Kelas XI</option>
+                                            <option value="Kelas XII">Kelas XII</option>
+                                        </select>
+                                        <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+                                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Asal Sekolah -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Asal Sekolah <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                            <i class="fa-solid fa-school"></i>
+                                        </span>
+                                        <input type="text" id="school" required 
+                                            class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                            placeholder="Contoh: SMA Negeri 1 Yogyakarta">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mengetahui Universitas Amikom dari mana? -->
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 sm:mb-2">Mengetahui Universitas Amikom darimana? <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                        <i class="fa-solid fa-magnifying-glass"></i>
+                                    </span>
+                                    <select id="referralSource" required 
+                                        class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all text-sm text-slate-700 appearance-none">
+                                        <option value="" disabled selected>Pilih salah satu...</option>
+                                        <option value="Keluarga">Keluarga</option>
+                                        <option value="Website Amikom">Website Amikom</option>
+                                        <option value="Medsos">Media Sosial (Medsos)</option>
+                                        <option value="Google Search">Google Search</option>
+                                        <option value="Iklan">Iklan</option>
+                                        <option value="Expo dan kegiatan sekolah">Expo dan kegiatan sekolah</option>
+                                        <option value="Media cetak">Media cetak</option>
+                                        <option value="Brosur">Brosur</option>
+                                        <option value="Baliho">Baliho</option>
+                                    </select>
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+                                        <i class="fa-solid fa-chevron-down text-xs"></i>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Aksi Formulir (Mudah Ditekan di HP) -->
+                            <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                                <button type="submit" 
+                                    class="flex-1 bg-amikom-purple hover:bg-violet-800 text-white font-bold py-3 px-6 rounded-xl sm:rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 touch-manipulation">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                    Kirim Presensi
+                                </button>
+                                <button type="button" onclick="resetForm()" 
+                                    class="border border-slate-200 hover:border-slate-300 bg-white text-slate-600 font-semibold py-3 px-6 rounded-xl sm:rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 touch-manipulation">
+                                    <i class="fa-solid fa-eraser"></i>
+                                    Kosongkan
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Sisi Kanan: Area Pratinjau Kartu Digital (5 Kolom pada Desktop) -->
+                <div class="lg:col-span-5 w-full lg:sticky lg:top-24">
+                    <div id="statusCard" class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-lg border border-slate-100 flex flex-col items-center justify-center text-center transition-all duration-300 relative overflow-hidden min-h-[360px] sm:min-h-[420px]">
+                        
+                        <!-- Keadaan Sebelum Kirim Data -->
+                        <div id="preSubmitState" class="space-y-4 py-8">
+                            <div class="w-20 h-20 sm:w-24 sm:h-24 bg-violet-50 text-amikom-purple rounded-full flex items-center justify-center mx-auto mb-2 animate-bounce">
+                                <i class="fa-solid fa-address-card text-3xl sm:text-4xl"></i>
+                            </div>
+                            <h4 class="text-base sm:text-lg font-bold text-slate-800">Menunggu Presensi Anda</h4>
+                            <p class="text-slate-500 text-xs sm:text-sm max-w-xs mx-auto">Setelah Anda mengisi formulir dan menekan tombol kirim, Kartu Bukti Presensi Digital Anda akan ditampilkan di sini.</p>
+                        </div>
+
+                        <!-- Keadaan Sukses Mengisi Presensi -->
+                        <div id="successState" class="hidden w-full space-y-4 sm:space-y-5">
+                            <div class="text-emerald-500 text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
+                                <span class="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Presensi Berhasil Tercatat!
+                            </div>
+                            
+                            <!-- Kontainer Kartu ID Digital yang Responsif -->
+                            <div id="printArea" class="w-full bg-gradient-to-br from-violet-900 to-indigo-950 text-white rounded-2xl p-5 sm:p-6 text-left shadow-xl border border-indigo-700/30 relative overflow-hidden select-none">
+                                <div class="absolute right-0 top-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10 pointer-events-none"></div>
+                                <div class="absolute -left-6 -bottom-6 w-24 h-24 bg-amber-400/10 rounded-full pointer-events-none"></div>
+                                
+                                <!-- Header Kartu -->
+                                <div class="flex justify-between items-start border-b border-white/10 pb-3 mb-4">
+                                    <div>
+                                        <h5 class="text-[10px] sm:text-xs font-bold text-amber-400 tracking-wider">KARTU PRESENSI</h5>
+                                        <p class="text-[9px] sm:text-[10px] text-slate-300">Universitas Amikom Yogyakarta</p>
+                                    </div>
+                                    <div class="bg-white/10 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-bold text-slate-200" id="cardId">
+                                        ID: AMK-xxxx
+                                    </div>
+                                </div>
+
+                                <!-- Detail Isi Kartu -->
+                                <div class="space-y-3 relative z-10">
+                                    <div>
+                                        <span class="text-[8px] sm:text-[9px] text-slate-400 block uppercase tracking-wider">Nama Lengkap</span>
+                                        <span class="text-sm sm:text-base font-extrabold text-white truncate block" id="cardName">Nama User</span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <span class="text-[8px] sm:text-[9px] text-slate-400 block uppercase tracking-wider">Kelas</span>
+                                            <span class="text-xs font-bold text-slate-200" id="cardGrade">Kelas X</span>
+                                        </div>
+                                        <div>
+                                            <span class="text-[8px] sm:text-[9px] text-slate-400 block uppercase tracking-wider">Jenis Kelamin</span>
+                                            <span class="text-xs font-bold text-slate-200" id="cardGender">Pria</span>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <span class="text-[8px] sm:text-[9px] text-slate-400 block uppercase tracking-wider">Asal Sekolah</span>
+                                        <span class="text-xs font-bold text-slate-200 block truncate" id="cardSchool">Nama Sekolah</span>
+                                    </div>
+
+                                    <div class="border-t border-white/10 pt-3 mt-3 flex justify-between items-end">
+                                        <div>
+                                            <span class="text-[8px] sm:text-[9px] text-slate-400 block uppercase">Waktu Hadir</span>
+                                            <span class="text-[9px] sm:text-[10px] text-slate-300 font-mono" id="cardTime">01 Januari 2026, 12.00</span>
+                                        </div>
+                                        <div class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest rotate-[-5deg]">
+                                            <i class="fa-solid fa-circle-check mr-1"></i> HADIR
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="text-[11px] text-slate-500 px-4">Kartu digital di atas tersimpan dengan aman pada pendaftaran presensi Anda di Universitas Amikom.</p>
+                            
+                            <!-- Tombol Aksi Kartu -->
+                            <div class="flex flex-col sm:flex-row gap-2 justify-center w-full max-w-xs mx-auto">
+                                <button onclick="printCard()" 
+                                    class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all touch-manipulation">
+                                    <i class="fa-solid fa-print"></i> Cetak Bukti
+                                </button>
+                                <button onclick="resetToNew()" 
+                                    class="bg-indigo-50 hover:bg-indigo-100 text-amikom-purple border border-indigo-200 text-xs font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all touch-manipulation">
+                                    <i class="fa-solid fa-plus"></i> Presensi Baru
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= HALAMAN LOGIN ADMIN ================= -->
+        <section id="login-view" class="hidden max-w-md mx-auto py-6 sm:py-12 animate-fade-in">
+            <div class="glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200">
+                <div class="text-center mb-6 sm:mb-8">
+                    <div class="w-14 h-14 sm:w-16 sm:h-16 bg-violet-100 text-amikom-purple rounded-2xl flex items-center justify-center mx-auto mb-4">
+                        <i class="fa-solid fa-user-shield text-2xl sm:text-3xl"></i>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-extrabold text-slate-800">Admin Login</h3>
+                    <p class="text-xs text-slate-500 mt-1">Sistem Pengamanan Riwayat Kehadiran Amikom</p>
+                </div>
+
+                <form id="loginForm" class="space-y-4 sm:space-y-5" onsubmit="handleAdminLogin(event)">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Username</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-user-check"></i>
+                            </span>
+                            <input type="text" id="adminUsername" required 
+                                class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                placeholder="Masukkan username admin">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Password</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-key"></i>
+                            </span>
+                            <input type="password" id="adminPassword" required 
+                                class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all placeholder-slate-400 text-sm" 
+                                placeholder="••••••••">
+                        </div>
+                    </div>
+
+                    <button type="submit" 
+                        class="w-full bg-amikom-purple hover:bg-violet-800 text-white font-bold py-3 rounded-xl sm:rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 touch-manipulation">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        Masuk Dashboard
+                    </button>
+                </form>
+
+                <!-- Box Bantuan Akun Login Demo (Responsif & Rapi) -->
+                <div class="mt-6 sm:mt-8 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <i class="fa-solid fa-circle-question text-amber-600"></i>
+                        <h4 class="font-bold text-xs">Uji Coba Pengembang (Admin Account)</h4>
+                    </div>
+                    <p class="text-[11px] sm:text-xs leading-relaxed">
+                        Username: <code class="bg-amber-100 px-1 rounded font-bold">Komneg</code><br>
+                        Password: <code class="bg-amber-100 px-1 rounded font-bold">Admin112233!</code>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= HALAMAN ADMIN: PANEL CONTROL & DATA ================= -->
+        <section id="admin-view" class="hidden space-y-6 sm:space-y-8 animate-fade-in">
+            <!-- Banner Dashboard Utama -->
+            <div class="bg-slate-950 text-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6">
+                <div>
+                    <span class="inline-flex items-center bg-emerald-500 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest">
+                        <i class="fa-solid fa-shield-halved mr-1 animate-pulse"></i> Sesi Admin Aktif
+                    </span>
+                    <h2 class="text-xl sm:text-3xl font-extrabold mt-3 leading-tight">Admin Control Panel</h2>
+                    <p class="text-slate-400 text-xs sm:text-sm mt-1">Kelola data pengunjung, analisis, dan ekspor riwayat presensi Universitas Amikom.</p>
+                </div>
+                <!-- Tombol aksi pintas Admin -->
+                <div class="flex gap-2 w-full md:w-auto">
+                    <button onclick="navigateTo('public')" class="flex-1 md:flex-none justify-center bg-white/10 hover:bg-white/20 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all touch-manipulation">
+                        <i class="fa-solid fa-wpforms"></i> Layanan Form
+                    </button>
+                    <button onclick="handleAdminLogout()" class="flex-1 md:flex-none justify-center bg-rose-600 hover:bg-rose-700 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md shadow-rose-900/30 touch-manipulation">
+                        <i class="fa-solid fa-power-off"></i> Keluar (Logout)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Widget Statistik: Berubah 1 Kolom di HP, 2 Kolom di Tablet, 4 Kolom di PC -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                <!-- Stat 1: Total Presensi -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Total Kehadiran</span>
+                        <span id="stat-total" class="text-2xl sm:text-3xl font-extrabold text-slate-800 block mt-1">0</span>
+                    </div>
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                </div>
+                <!-- Stat 2: Jumlah Pria -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Pria</span>
+                        <span id="stat-male" class="text-2xl sm:text-3xl font-extrabold text-blue-600 block mt-1">0</span>
+                    </div>
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0">
+                        <i class="fa-solid fa-mars"></i>
+                    </div>
+                </div>
+                <!-- Stat 3: Jumlah Wanita -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Wanita</span>
+                        <span id="stat-female" class="text-2xl sm:text-3xl font-extrabold text-pink-600 block mt-1">0</span>
+                    </div>
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 bg-pink-50 text-pink-600 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0">
+                        <i class="fa-solid fa-venus"></i>
+                    </div>
+                </div>
+                <!-- Stat 4: Jumlah Sekolah Unik -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Asal Sekolah</span>
+                        <span id="stat-schools" class="text-2xl sm:text-3xl font-extrabold text-amber-600 block mt-1">0</span>
+                    </div>
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0">
+                        <i class="fa-solid fa-school"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Riwayat Database Utama (Terproteksi Admin) -->
+            <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-lg border border-slate-100" id="riwayat-section">
+                <!-- Kepala Tabel & Pengendali Kontrol Saringan -->
+                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 bg-amber-50 text-amber-600 rounded-xl sm:rounded-2xl shrink-0">
+                            <i class="fa-solid fa-clock-rotate-left text-lg sm:text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold text-slate-800">Database Presensi</h3>
+                            <p class="text-[11px] sm:text-xs text-slate-500">Log pendaftaran dan kehadiran pengunjung secara real-time</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Kotak Pencarian & Tombol Aksi Riwayat (Rapi di Semua Ukuran Layar) -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
+                        <div class="relative flex-1 sm:w-64">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="searchBar" oninput="filterHistory()"
+                                class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all text-xs placeholder-slate-400" 
+                                placeholder="Cari nama, sekolah, kelas...">
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="exportToCSV()" class="flex-1 sm:flex-none px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-md touch-manipulation">
+                                <i class="fa-solid fa-file-csv text-sm"></i> Ekspor CSV
+                            </button>
+                            <button onclick="confirmClearAll()" class="flex-1 sm:flex-none px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all touch-manipulation">
+                                <i class="fa-solid fa-trash-can text-sm"></i> Hapus Semua
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pembungkus Tabel dengan Scroll Horisontal Responsif agar layout tidak rusak di HP -->
+                <div class="overflow-x-auto rounded-2xl border border-slate-100 w-full bg-white">
+                    <table class="w-full text-left border-collapse min-w-[850px]">
+                        <thead>
+                            <tr class="bg-slate-50 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                                <th class="p-4 w-40">Tanggal Input</th>
+                                <th class="p-4">Nama Lengkap</th>
+                                <th class="p-4 w-28">Kelas</th>
+                                <th class="p-4">Asal Sekolah</th>
+                                <th class="p-4">Kontak (WA & Email)</th>
+                                <th class="p-4">Sumber Info</th>
+                                <th class="p-4 text-center w-28">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody" class="divide-y divide-slate-100 text-xs text-slate-600">
+                            <!-- Baris Data Dibuat Otomatis Melalui JavaScript -->
+                            <tr id="emptyRow">
+                                <td colspan="7" class="p-8 text-center text-slate-400">
+                                    <div class="flex flex-col items-center justify-center gap-2 py-8">
+                                        <i class="fa-solid fa-folder-open text-3xl opacity-60 animate-pulse"></i>
+                                        <p>Belum ada riwayat data presensi yang tersimpan.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Informasi Jumlah Baris Data & Status Penyimpanan -->
+                <div class="flex flex-col sm:flex-row justify-between items-center mt-4 gap-2 text-[10px] sm:text-xs text-slate-400">
+                    <span id="dataSummary">Menampilkan 0 data</span>
+                    <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Database Cloud Supabase Terhubung</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Aplikasi -->
+    <footer class="bg-slate-900 text-slate-400 py-6 border-t border-slate-800 text-center text-[10px] sm:text-xs mt-12 px-4">
+        <p>&copy; 2026 Universitas Amikom Yogyakarta. All Rights Reserved.</p>
+        <p class="text-slate-600 mt-1">Creative Economy Park | Sistem Presensi v2.5 (Supabase Cloud Integrated)</p>
+    </footer>
+
+    <!-- Notifikasi Toast Sukses Mengambang -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white py-3 px-5 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="w-6 h-6 rounded-full bg-emerald-500 text-slate-900 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-check"></i>
+        </div>
+        <span id="toastMessage" class="text-xs font-semibold">Tindakan Berhasil dilakukan!</span>
+    </div>
+
+    <!-- Dialog Konfirmasi Kustom (Mengganti window.confirm agar ramah pengguna HP) -->
+    <div id="customConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300 px-4">
+        <div class="bg-white rounded-3xl p-6 shadow-2xl max-w-sm w-full border border-slate-100 transform scale-95 transition-transform duration-300">
+            <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h4 class="text-base sm:text-lg font-bold text-slate-800 mb-2" id="confirmTitle">Konfirmasi</h4>
+            <p class="text-xs sm:text-sm text-slate-500 mb-6 leading-relaxed" id="confirmMessage">Apakah Anda yakin ingin melakukan tindakan ini?</p>
+            <div class="flex gap-3">
+                <button id="confirmYesBtn" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all">
+                    Ya, Hapus
+                </button>
+                <button id="confirmNoBtn" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-all">
+                    Batal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sistem Logika Pemrograman (JavaScript) -->
+    <script>
+        // Supabase Credentials
+        const SUPABASE_URL = "https://hhxsmzlkueibkhtbbsfh.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_pm-n-iL4hKv2A1aTw5RzfQ_CmLMJ2-Y";
+        
+        // Initialize Supabase Client
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Kunci Sesi Admin
+        const SESSION_ADMIN_KEY = 'amikom_admin_logged_in';
+        
+        // Akun Utama Admin (Simulasi untuk Keamanan Halaman)
+        const ADMIN_CREDENTIALS = {
+            username: 'Komneg',
+            password: 'Admin112233!'
+        };
+
+        // Kumpulan Variabel Riwayat
+        let presensiHistory = [];
+        let confirmAction = null; // Menyimpan fungsi konfirmasi sementara
+
+        // Kejadian Saat Halaman Dimuat Selesai
+        window.addEventListener('DOMContentLoaded', () => {
+            loadHistoryFromSupabase();
+            setupDefaultDate();
+            
+            // Sinkronkan status navigasi dengan sesi yang sedang berjalan
+            if (sessionStorage.getItem(SESSION_ADMIN_KEY) === 'true') {
+                updateAdminNavStyle(true);
+            } else {
+                updateAdminNavStyle(false);
+            }
+        });
+
+        // Set batasan kalender agar tidak bisa memilih hari esok
+        function setupDefaultDate() {
+            const dateInput = document.getElementById('birthDate');
+            if (dateInput) {
+                const today = new Date().toISOString().split('T')[0];
+                dateInput.setAttribute('max', today);
+            }
+        }
+
+        // Pengendali Konfirmasi Modal Dialog Kustom (Mobile Friendly)
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('customConfirmModal');
+            const modalContent = modal.querySelector('.transform');
+            
+            if (modal && modalContent) {
+                document.getElementById('confirmTitle').innerText = title;
+                document.getElementById('confirmMessage').innerText = message;
+                
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+                
+                confirmAction = () => {
+                    onConfirm();
+                    closeConfirmModal();
+                };
+            }
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('customConfirmModal');
+            const modalContent = modal.querySelector('.transform');
+            if (modal && modalContent) {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                modalContent.classList.remove('scale-100');
+                modalContent.classList.add('scale-95');
+                confirmAction = null;
+            }
+        }
+
+        const confirmYesBtn = document.getElementById('confirmYesBtn');
+        if (confirmYesBtn) {
+            confirmYesBtn.addEventListener('click', () => {
+                if (confirmAction) confirmAction();
+            });
+        }
+        
+        const confirmNoBtn = document.getElementById('confirmNoBtn');
+        if (confirmNoBtn) {
+            confirmNoBtn.addEventListener('click', closeConfirmModal);
+        }
+
+        // Pengatur Alur Router Halaman Tunggal (SPA)
+        function navigateTo(targetPage) {
+            const publicView = document.getElementById('public-view');
+            const loginView = document.getElementById('login-view');
+            const adminView = document.getElementById('admin-view');
+
+            const navFormBtn = document.getElementById('nav-form-btn');
+            const navAdminBtn = document.getElementById('nav-admin-btn');
+
+            // Sembunyikan semua lembar kerja halaman dengan null check
+            if (publicView) publicView.classList.add('hidden');
+            if (loginView) loginView.classList.add('hidden');
+            if (adminView) adminView.classList.add('hidden');
+
+            // Atur ulang hiasan warna tombol menu atas
+            if (navFormBtn) navFormBtn.className = "flex-1 md:flex-none justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 transition-all flex items-center gap-1.5 touch-manipulation";
+            if (navAdminBtn) navAdminBtn.className = "flex-1 md:flex-none justify-center px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 transition-all flex items-center gap-1.5 relative touch-manipulation";
+
+            if (targetPage === 'public' && publicView && navFormBtn) {
+                publicView.classList.remove('hidden');
+                navFormBtn.classList.add('bg-white/25');
+                navFormBtn.classList.remove('bg-white/10');
+            } else if (targetPage === 'login' && loginView && navAdminBtn) {
+                loginView.classList.remove('hidden');
+                navAdminBtn.classList.add('bg-white/25');
+                navAdminBtn.classList.remove('bg-white/10');
+            } else if (targetPage === 'admin' && adminView && navAdminBtn) {
+                adminView.classList.remove('hidden');
+                navAdminBtn.classList.add('bg-white/25');
+                navAdminBtn.classList.remove('bg-white/10');
+                renderAdminDashboard(); // Segarkan isi data
+            }
+        }
+
+        // Memeriksa Sesi Aktif Admin Sebelum Pindah Halaman
+        function checkAdminSession() {
+            const isLoggedIn = sessionStorage.getItem(SESSION_ADMIN_KEY);
+            if (isLoggedIn === 'true') {
+                navigateTo('admin');
+            } else {
+                navigateTo('login');
+            }
+        }
+
+        // Pengendali Proses Pengisian Formulir Login Admin
+        function handleAdminLogin(event) {
+            event.preventDefault();
+            const uInput = document.getElementById('adminUsername').value.trim();
+            const pInput = document.getElementById('adminPassword').value;
+
+            if (uInput === ADMIN_CREDENTIALS.username && pInput === ADMIN_CREDENTIALS.password) {
+                sessionStorage.setItem(SESSION_ADMIN_KEY, 'true');
+                document.getElementById('loginForm').reset();
+                updateAdminNavStyle(true);
+                navigateTo('admin');
+                showToast("Login Berhasil! Selamat datang di Admin Panel.");
+            } else {
+                showToast("Error: Username atau Password salah!");
+            }
+        }
+
+        // Pengendali Tindakan Keluar Sistem Admin
+        function handleAdminLogout() {
+            sessionStorage.removeItem(SESSION_ADMIN_KEY);
+            updateAdminNavStyle(false);
+            navigateTo('public');
+            showToast("Anda berhasil keluar dari sistem admin.");
+        }
+
+        // Mengubah Ikon Keaktifan Menu Admin di Kepala Navigasi
+        function updateAdminNavStyle(isLoggedIn) {
+            const navAdminBtn = document.getElementById('nav-admin-btn');
+            if (navAdminBtn) {
+                if (isLoggedIn) {
+                    navAdminBtn.innerHTML = `<i class="fa-solid fa-circle-user text-emerald-400"></i> Admin Active`;
+                } else {
+                    navAdminBtn.innerHTML = `<i class="fa-solid fa-lock text-amber-300"></i> Admin Panel`;
+                }
+            }
+        }
+
+        // Pengendali Input Kirim Formulir Presensi Siswa
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+
+            // Ambil data nilai form
+            const fullName = document.getElementById('fullName').value.trim();
+            const birthDate = document.getElementById('birthDate').value;
+            const gender = document.getElementById('gender').value;
+            const whatsapp = document.getElementById('whatsapp').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const grade = document.getElementById('grade').value;
+            const school = document.getElementById('school').value.trim();
+            const referralSource = document.getElementById('referralSource').value;
+
+            // Buat Catatan Tanggal Waktu Lokal
+            const timestamp = new Date().toLocaleString('id-ID', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            // Kode ID Unik Pendek Pengunjung
+            const id = 'AMK-' + Date.now().toString().slice(-6);
+
+            // Buat kerangka objek rekaman untuk Supabase
+            const dbRecord = {
+                id,
+                full_name: fullName,
+                birth_date: birthDate,
+                gender,
+                whatsapp,
+                email,
+                grade,
+                school,
+                referral_source: referralSource,
+                timestamp
+            };
+
+            try {
+                // Simpan ke Supabase Cloud
+                const { error } = await _supabase
+                    .from('presensi')
+                    .insert([dbRecord]);
+
+                if (error) throw error;
+
+                // Konversi kembali untuk state UI lokal
+                const uiRecord = {
+                    id,
+                    fullName,
+                    birthDate,
+                    gender,
+                    whatsapp,
+                    email,
+                    grade,
+                    school,
+                    referralSource,
+                    timestamp
+                };
+
+                // Masukkan ke array paling awal state lokal
+                presensiHistory.unshift(uiRecord);
+
+                // Pindahkan panel bukti ke bagian tampilan sukses
+                showSuccessState(uiRecord);
+                showToast("Presensi Berhasil Terkirim ke Cloud!");
+                
+                // Gulir layar ke pratinjau kartu secara mulus (terutama di layar HP)
+                const statusCard = document.getElementById('statusCard');
+                if (statusCard) statusCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (err) {
+                console.error("Gagal menyimpan ke Supabase:", err);
+                showToast("Error: Gagal menyimpan data presensi ke cloud database!");
+            }
+        }
+
+        // Memuat Tampilan Kartu Sukses Pengunjung
+        function showSuccessState(record) {
+            const preSubmitState = document.getElementById('preSubmitState');
+            const successStateEl = document.getElementById('successState');
+            if (preSubmitState) preSubmitState.classList.add('hidden');
+            if (successStateEl) successStateEl.classList.remove('hidden');
+
+            // Isi nilai kartu identitas digital dengan null check
+            const cardId = document.getElementById('cardId');
+            const cardName = document.getElementById('cardName');
+            const cardGrade = document.getElementById('cardGrade');
+            const cardGender = document.getElementById('cardGender');
+            const cardSchool = document.getElementById('cardSchool');
+            const cardTime = document.getElementById('cardTime');
+
+            if (cardId) cardId.innerText = `ID: ${record.id}`;
+            if (cardName) cardName.innerText = record.fullName;
+            if (cardGrade) cardGrade.innerText = record.grade;
+            if (cardGender) cardGender.innerText = record.gender;
+            if (cardSchool) cardSchool.innerText = record.school;
+            if (cardTime) cardTime.innerText = record.timestamp;
+            
+            const ticketUserName = document.getElementById('ticketUserName');
+            if (ticketUserName) ticketUserName.innerText = record.fullName;
+        }
+
+        // Membersihkan form untuk pengisian baru berikutnya
+        function resetToNew() {
+            resetForm();
+            const successStateEl = document.getElementById('successState');
+            const preSubmitState = document.getElementById('preSubmitState');
+            if (successStateEl) successStateEl.classList.add('hidden');
+            if (preSubmitState) preSubmitState.classList.remove('hidden');
+        }
+
+        function resetForm() {
+            const form = document.getElementById('attendanceForm');
+            if (form) form.reset();
+        }
+
+        // Mengaktifkan Antarmuka Percetakan Lembar Perangkat Pengguna
+        function printCard() {
+            window.print();
+        }
+
+        // Memuat Riwayat dari Supabase database cloud
+        async function loadHistoryFromSupabase() {
+            try {
+                const { data, error } = await _supabase
+                    .from('presensi')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                // Map data kolom Supabase snake_case ke struktur objek camelCase di UI
+                presensiHistory = data.map(record => ({
+                    id: record.id,
+                    fullName: record.full_name,
+                    birthDate: record.birth_date,
+                    gender: record.gender,
+                    whatsapp: record.whatsapp,
+                    email: record.email,
+                    grade: record.grade,
+                    school: record.school,
+                    referralSource: record.referral_source,
+                    timestamp: record.timestamp || new Date(record.created_at).toLocaleString('id-ID')
+                }));
+
+                // Update jumlah badge navigasi secara real-time
+                const badgeCount = document.getElementById('badge-count');
+                if (badgeCount) {
+                    if (presensiHistory.length > 0) {
+                        badgeCount.innerText = presensiHistory.length;
+                        badgeCount.classList.remove('hidden');
+                    } else {
+                        badgeCount.classList.add('hidden');
+                    }
+                }
+
+                // Jika sedang membuka admin dashboard, render ulang tampilan tabel & statistik (Menghindari TypeError classList dari null)
+                const adminView = document.getElementById('admin-view');
+                if (adminView && !adminView.classList.contains('hidden')) {
+                    renderAdminDashboard();
+                }
+            } catch (err) {
+                console.error("Gagal sinkronisasi data dari cloud:", err);
+                showToast("Koneksi gagal: Tidak dapat mengambil data dari Supabase.");
+            }
+        }
+
+        // Merender Isi Seluruh Statistik & Isian Tabel Admin
+        function renderAdminDashboard() {
+            renderHistoryTable();
+            calculateStatistics();
+        }
+
+        // Menghitung Jumlah Statistik Pengunjung Aktif
+        function calculateStatistics() {
+            const total = presensiHistory.length;
+            const male = presensiHistory.filter(r => r.gender === 'Pria').length;
+            const female = presensiHistory.filter(r => r.gender === 'Wanita').length;
+            
+            // Menghitung jumlah asal sekolah yang berbeda (tidak duplikat)
+            const schools = [...new Set(presensiHistory.map(r => r.school.toLowerCase().trim()))].length;
+
+            const statTotal = document.getElementById('stat-total');
+            const statMale = document.getElementById('stat-male');
+            const statFemale = document.getElementById('stat-female');
+            const statSchools = document.getElementById('stat-schools');
+
+            if (statTotal) statTotal.innerText = total;
+            if (statMale) statMale.innerText = male;
+            if (statFemale) statFemale.innerText = female;
+            if (statSchools) statSchools.innerText = schools;
+        }
+
+        // Membuat Baris Tabel Berdasarkan Isi Array Presensi
+        function renderHistoryTable(dataToDisplay = null) {
+            const tbody = document.getElementById('historyTableBody');
+            if (!tbody) return;
+            
+            const data = dataToDisplay !== null ? dataToDisplay : presensiHistory;
+
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="emptyRow">
+                        <td colspan="7" class="p-8 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center gap-2 py-8">
+                                <i class="fa-solid fa-folder-open text-3xl opacity-60"></i>
+                                <p>Belum ada riwayat data presensi yang tersimpan.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                const dataSummary = document.getElementById('dataSummary');
+                if (dataSummary) dataSummary.innerText = "Menampilkan 0 data";
+                return;
+            }
+
+            tbody.innerHTML = '';
+            
+            data.forEach((record) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors duration-150";
+                
+                tr.innerHTML = `
+                    <td class="p-4 font-medium text-slate-500 whitespace-nowrap">${record.timestamp}</td>
+                    <td class="p-4">
+                        <div class="font-bold text-slate-800">${escapeHTML(record.fullName)}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1">
+                            <i class="fa-solid ${record.gender === 'Pria' ? 'fa-mars text-blue-500' : 'fa-venus text-pink-500'}"></i> ${escapeHTML(record.gender)}
+                        </div>
+                    </td>
+                    <td class="p-4">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${getGradeStyle(record.grade)}">
+                            ${record.grade}
+                        </span>
+                    </td>
+                    <td class="p-4 font-semibold text-slate-700">${escapeHTML(record.school)}</td>
+                    <td class="p-4 space-y-1">
+                        <div class="flex items-center gap-1.5 text-slate-600 whitespace-nowrap">
+                            <i class="fa-brands fa-whatsapp text-emerald-500 text-sm"></i>
+                            <span>${escapeHTML(record.whatsapp)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-slate-500 text-[10px] whitespace-nowrap">
+                            <i class="fa-solid fa-envelope text-slate-400"></i>
+                            <span>${escapeHTML(record.email)}</span>
+                        </div>
+                    </td>
+                    <td class="p-4 text-xs font-medium text-slate-500">${escapeHTML(record.referralSource)}</td>
+                    <td class="p-4 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <button onclick="viewCardFromHistory('${record.id}')" title="Lihat Kartu" 
+                                class="p-2 bg-violet-50 hover:bg-violet-100 text-amikom-purple rounded-lg transition-all touch-manipulation">
+                                <i class="fa-solid fa-id-card text-sm"></i>
+                            </button>
+                            <button onclick="deleteRecord('${record.id}')" title="Hapus Data" 
+                                class="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition-all touch-manipulation">
+                                <i class="fa-solid fa-trash text-sm"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const dataSummary = document.getElementById('dataSummary');
+            if (dataSummary) dataSummary.innerText = `Menampilkan ${data.length} dari ${presensiHistory.length} data`;
+        }
+
+        // Mesin Filter Pencarian Langsung Pada Input Tabel
+        function filterHistory() {
+            const searchBar = document.getElementById('searchBar');
+            if (!searchBar) return;
+            const query = searchBar.value.toLowerCase().trim();
+            if (query === '') {
+                renderHistoryTable();
+                return;
+            }
+
+            const filtered = presensiHistory.filter(record => {
+                return record.fullName.toLowerCase().includes(query) ||
+                       record.school.toLowerCase().includes(query) ||
+                       record.grade.toLowerCase().includes(query) ||
+                       record.gender.toLowerCase().includes(query) ||
+                       record.whatsapp.toLowerCase().includes(query) ||
+                       record.email.toLowerCase().includes(query) ||
+                       record.referralSource.toLowerCase().includes(query);
+            });
+
+            renderHistoryTable(filtered);
+        }
+
+        // Pindah ke Halaman Utama dan Muat Detail Tiket Pengunjung Terpilih
+        function viewCardFromHistory(recordId) {
+            const record = presensiHistory.find(item => item.id === recordId);
+            if (record) {
+                navigateTo('public');
+                showSuccessState(record);
+                showToast(`Memuat Kartu Presensi milik ${record.fullName}`);
+                const statusCard = document.getElementById('statusCard');
+                if (statusCard) statusCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        // Menghapus rekaman baris data terpilih langsung dari Supabase
+        function deleteRecord(recordId) {
+            showConfirmModal(
+                "Hapus Data Presensi", 
+                "Apakah Anda yakin ingin menghapus data presensi pengunjung ini dari cloud database Supabase secara permanen?",
+                async () => {
+                    try {
+                        const { error } = await _supabase
+                            .from('presensi')
+                            .delete()
+                            .eq('id', recordId);
+
+                        if (error) throw error;
+
+                        presensiHistory = presensiHistory.filter(record => record.id !== recordId);
+                        renderAdminDashboard();
+                        showToast("Satu data presensi berhasil dihapus dari database cloud.");
+                    } catch (err) {
+                        console.error("Gagal menghapus data di cloud:", err);
+                        showToast("Gagal menghapus data dari Supabase!");
+                    }
+                }
+            );
+        }
+
+        // Pembungkus konfirmasi hapus semua data dari Supabase
+        function confirmClearAll() {
+            if (presensiHistory.length === 0) {
+                showToast("Tidak ada data untuk dihapus.");
+                return;
+            }
+            showConfirmModal(
+                "Kosongkan Database", 
+                "Apakah Anda yakin ingin menghapus SELURUH riwayat presensi di cloud database Supabase? Tindakan ini tidak dapat dibatalkan.",
+                async () => {
+                    try {
+                        // Supabase DELETE-all trick: delete records that have valid ids (where id is not empty)
+                        const { error } = await _supabase
+                            .from('presensi')
+                            .delete()
+                            .neq('id', '');
+
+                        if (error) throw error;
+
+                        presensiHistory = [];
+                        renderAdminDashboard();
+                        resetToNew();
+                        showToast("Seluruh database presensi cloud berhasil dibersihkan!");
+                    } catch (err) {
+                        console.error("Gagal mengosongkan cloud database:", err);
+                        showToast("Gagal mengosongkan database Supabase!");
+                    }
+                }
+            );
+        }
+
+        // Ekspor Data Menjadi File CSV Excel
+        function exportToCSV() {
+            if (presensiHistory.length === 0) {
+                showToast("Tidak ada data untuk diekspor.");
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "ID,Tanggal Input,Nama Lengkap,Jenis Kelamin,Tanggal Lahir,WhatsApp,Email,Kelas,Asal Sekolah,Mengetahui Amikom Dari\r\n";
+
+            presensiHistory.forEach(record => {
+                const row = [
+                    record.id,
+                    `"${record.timestamp.replace(/"/g, '""')}"`,
+                    `"${record.fullName.replace(/"/g, '""')}"`,
+                    `"${record.gender.replace(/"/g, '""')}"`,
+                    record.birthDate,
+                    `"${record.whatsapp.replace(/"/g, '""')}"`,
+                    `"${record.email.replace(/"/g, '""')}"`,
+                    `"${record.grade.replace(/"/g, '""')}"`,
+                    `"${record.school.replace(/"/g, '""')}"`,
+                    `"${record.referralSource.replace(/"/g, '""')}"`
+                ];
+                csvContent += row.join(",") + "\r\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Data_Presensi_Amikom_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast("Berhasil mengekspor data ke file .CSV");
+        }
+
+        // Notifikasi Toast Kreatif
+        function showToast(message) {
+            const toast = document.getElementById('toastNotification');
+            const toastMsg = document.getElementById('toastMessage');
+            
+            if (toast && toastMsg) {
+                toastMsg.innerText = message;
+                
+                toast.classList.remove('opacity-0', 'translate-y-20', 'pointer-events-none');
+                toast.classList.add('opacity-100', 'translate-y-0');
+                
+                setTimeout(() => {
+                    toast.classList.remove('opacity-100', 'translate-y-0');
+                    toast.classList.add('opacity-0', 'translate-y-20', 'pointer-events-none');
+                }, 3000);
+            }
+        }
+
+        // Pewarnaan Label Tag Kelas Berbeda
+        function getGradeStyle(grade) {
+            switch(grade) {
+                case 'Kelas X': return 'bg-sky-50 text-sky-600 border border-sky-100';
+                case 'Kelas XI': return 'bg-amber-50 text-amber-600 border border-amber-100';
+                case 'Kelas XII': return 'bg-rose-50 text-rose-600 border border-rose-100';
+                default: return 'bg-slate-50 text-slate-600';
+            }
+        }
+
+        // Sanitasi Penulisan Teks Mencegah XSS (Cross Site Scripting)
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+    </script>
+</body>
+</html>
